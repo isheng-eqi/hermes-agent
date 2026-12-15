@@ -778,3 +778,32 @@ def test_unrelated_file_not_found_on_a_live_home_still_raises(tmp_path, monkeypa
     monkeypatch.setattr(pi.dg, "quick", _vanished)
     with pytest.raises(FileNotFoundError, match="tracked file vanished"):
         pi._handle_slash("quick")
+
+
+class _RecordingCtx:
+    """Captures what ``register(ctx)`` declares, without the plugin manager."""
+
+    def __init__(self):
+        self.hooks: dict[str, object] = {}
+        self.commands: dict[str, dict[str, object]] = {}
+
+    def register_hook(self, name, handler):
+        self.hooks[name] = handler
+
+    def register_command(self, name, handler=None, description="", args_hint="", **_kw):
+        self.commands[name] = {"handler": handler, "description": description, "args_hint": args_hint}
+
+
+def test_registered_slash_command_declares_its_subcommands_as_an_args_hint():
+    """Discord builds a slash command's argument option only when ``args_hint`` is set, so a
+    parameterless registration makes every subcommand of /disk-cleanup unreachable there
+    (#161455). The hint must cover exactly the subcommands the handler dispatches."""
+    pi = _load_plugin_init()
+    ctx = _RecordingCtx()
+
+    pi.register(ctx)
+
+    hint = ctx.commands["disk-cleanup"]["args_hint"]
+    assert hint, "/disk-cleanup has subcommands, so it must declare args_hint"
+    for subcommand in ("status", "dry-run", "quick", "deep", "track", "forget"):
+        assert subcommand in hint
