@@ -253,6 +253,12 @@ def catalog_pins_behind(home: Path) -> list[str]:
     return sorted(behind)
 
 
+def _plugins_update_hint(label: str) -> str:
+    """The command that updates the plugins named under *label*. A ``sibling_homes`` label is a profile
+    name, so printing the bare ``hermes plugins update`` under it would update the invoking profile."""
+    return "hermes plugins update" if label == "this profile" else f"hermes -p {label} plugins update"
+
+
 def report_catalog_updates_after_hermes_update(home: Path, sibling_homes: list[tuple[str, Path]]) -> None:
     """An update can move catalog pins; installed plugins stay on their old pin until updated. Name
     them per profile, and clear that profile's check marker so its gateway re-checks on the next tick
@@ -264,4 +270,4 @@ def report_catalog_updates_after_hermes_update(home: Path, sibling_homes: list[t
         _clear_check_marker(profile_home)
         print(f"  → {len(behind)} plugin update(s) from the new catalog in {label}: {', '.join(behind)}")
         print("    the gateway applies them on its next plugin check unless auto-update is off; "
-              "now: hermes plugins update")
+              f"now: {_plugins_update_hint(label)}")

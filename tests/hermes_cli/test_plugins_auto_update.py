@@ -194,3 +194,25 @@ def test_gateway_tick_seam_raises_the_review_instead_of_exiting(home, monkeypatc
     with pytest.raises(RepinConsentRequired):
         plugins_auto_update.apply_unattended("wide")
     assert calls == [("wide", "wide", False, True)]
+
+
+def test_hermes_update_names_the_sibling_profile_in_the_update_hint(home, tmp_path, monkeypatch, capsys):
+    """Every section names the profile it is about, so copying a sibling's command updates that
+    profile instead of the invoking one (#170216)."""
+    from hermes_cli import plugin_catalog
+    from hermes_cli.plugins_auto_update import report_catalog_updates_after_hermes_update
+
+    entry = plugin_catalog.PluginCatalogEntry(name="cat-plug", repo="https://example.invalid/r", sha="c" * 40,
+                                              description="d", maintainer="m")
+    monkeypatch.setattr(plugin_catalog, "load_catalog", lambda catalog_dir=None: [entry])
+    behind = {"cat-plug": {"catalog": {"name": "cat-plug", "sha": "a" * 40, "pin": "a" * 40}}}
+    (home / "plugins" / ".install-metadata.json").write_text(json.dumps(behind), encoding="utf-8")
+    sibling = tmp_path / "profiles" / "profile2"
+    (sibling / "plugins").mkdir(parents=True)
+    (sibling / "plugins" / ".install-metadata.json").write_text(json.dumps(behind), encoding="utf-8")
+
+    report_catalog_updates_after_hermes_update(home, [("profile2", sibling)])
+    out = capsys.readouterr().out
+    assert "now: hermes plugins update" in out
+    assert "now: hermes -p profile2 plugins update" in out
+    assert out.index("now: hermes plugins update") < out.index("now: hermes -p profile2 plugins update")
