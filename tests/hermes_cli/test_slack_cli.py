@@ -134,6 +134,16 @@ class TestSlackFullManifest:
 
 
 
+    def test_manifest_grants_the_reaction_write_scope(self):
+        """The adapter adds and removes reactions (``reactions.add`` / ``reactions.remove``), which
+        need ``reactions:write``; the read scope alone leaves every in-progress/final reaction
+        silently no-op (#157865)."""
+        manifest = _build_full_manifest("Hermes", "Your Hermes agent on Slack")
+
+        bot_scopes = manifest["oauth_config"]["scopes"]["bot"]
+        assert "reactions:read" in bot_scopes
+        assert "reactions:write" in bot_scopes
+
     def test_no_assistant_preserves_core_surface(self):
         """Dropping assistant mode must NOT strip the regular messaging surface."""
         manifest = _build_full_manifest(
